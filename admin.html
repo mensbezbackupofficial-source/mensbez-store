@@ -1,0 +1,80 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>MENSBEZ Admin</title><link rel="stylesheet" href="style.css"></head>
+<body data-page="admin">
+<header><div class="bar"><a class="logo" href="./">MENSBEZ Admin</a></div></header>
+<main class="ad">
+<div class="col">
+<details class="box" open><summary>1. GitHub connection</summary>
+<div class="row"><label>Owner / username<input id="go" autocomplete="off"></label><label>Repository<input id="gr" autocomplete="off"></label><label>Branch<input id="gb"></label><label>Products JSON path<input id="gp"></label><label>Images folder<input id="gi"></label></div>
+<label>Personal access token (kept only for this browser tab)<input id="gt" type="password" autocomplete="off"></label></details>
+<section class="box"><h2>2. Product details</h2>
+<label>Upload images<input id="fi" type="file" accept="image/*" multiple></label>
+<label>Or image URLs / paths (one per line)<textarea id="iu" rows="2"></textarea></label>
+<div class="row"><label>Product name<input id="nm"></label><label>SKU<span class="in"><input id="sk"><button class="btn k" id="sg" type="button">Auto</button></span></label></div>
+<div class="row"><label>Main category<select id="mc"><option>MENS</option><option>WOMENS</option><option>KIDS</option></select></label><label>Sub-category<input id="sc" list="sl"></label><label>Product type<input id="pt" list="tl"></label><label>Price (৳)<input id="pr" type="number" min="0"></label></div>
+<datalist id="sl"></datalist><datalist id="tl"></datalist>
+<div class="lb"><h4>Colors</h4><div id="cl"></div></div>
+<div class="lb"><h4>Sizes (any values, per product)</h4><div id="sz"></div></div>
+<label>Description<textarea id="ds" rows="3"></textarea></label>
+<label>Key features (one per line)<textarea id="kf" rows="4"></textarea></label></section>
+</div>
+<aside class="box"><h2>3. Live preview</h2><div id="pv"></div><button class="btn" id="push" type="button">Push to GitHub</button><pre id="st" role="status"></pre></aside>
+</main>
+<script src="app.js"></script>
+<script>
+const K=['go','gr','gb','gp','gi'],DEF={gb:'main',gp:'products.json',gi:'images'},
+cfg=()=>({o:$('#go').value.trim(),r:$('#gr').value.trim(),b:$('#gb').value.trim()||'main',p:$('#gp').value.trim()||'products.json',i:$('#gi').value.trim().replace(/^\/+|\/+$/g,'')||'images',t:$('#gt').value.trim()}),
+dl=(id,a)=>$(id).innerHTML=a.map(x=>`<option value="${esc(x)}">`).join(''),
+ls=()=>dl('#sl',Object.keys(CATS[$('#mc').value]||{})),
+lt=()=>{const m=$('#mc').value,s=$('#sc').value.trim();dl('#tl',s?(CATS[m]?.[s]||[]):Object.values(CATS[m]||{}).flat())},
+urls=()=>$('#iu').value.split('\n').map(x=>x.trim()).filter(Boolean),
+lines=s=>s.split('\n').map(x=>x.trim()).filter(Boolean),
+dec=s=>decodeURIComponent(escape(atob(s.replace(/\s/g,'')))),
+enc=s=>btoa(unescape(encodeURIComponent(s))),
+b64=async f=>{const b=await createImageBitmap(f),k=Math.min(1,1200/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(b,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.85).split(',')[1]},
+api=async(path,method='GET',body)=>{const s=cfg(),r=await fetch(`https://api.github.com/repos/${encodeURIComponent(s.o)}/${encodeURIComponent(s.r)}/contents/${path.split('/').map(encodeURIComponent).join('/')}${method==='GET'?'?ref='+encodeURIComponent(s.b):''}`,{method,headers:{Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',Authorization:'Bearer '+s.t,'Content-Type':'application/json'},body:body&&JSON.stringify({...body,branch:s.b})}),j=await r.json().catch(()=>({}));if(!r.ok&&!(method==='GET'&&r.status===404))throw new Error(r.status+' '+(j.message||'Request failed'));return{ok:r.ok,j}};
+let blobs=[];
+K.forEach(k=>{const e=$('#'+k);e.value=localStorage.getItem('mb_'+k)||DEF[k]||'';e.oninput=()=>localStorage.setItem('mb_'+k,e.value)});
+$('#gt').value=sessionStorage.getItem('mb_gt')||'';$('#gt').oninput=e=>sessionStorage.setItem('mb_gt',e.target.value);
+function chips(id,pre){
+ const box=$(id),v=[];
+ box.innerHTML=`<div class="tg"></div><input placeholder="Type, then press Enter or comma"><div class="ps">${pre.map(x=>`<button type="button" class="opt">${x}</button>`).join('')}</div>`;
+ const [tg,inp]=box.children,
+ draw=()=>{tg.innerHTML=v.map((x,i)=>`<span class="tag" data-i="${i}">${esc(x)} ✕</span>`).join('');box.querySelectorAll('.opt').forEach(b=>b.classList.toggle('on',v.includes(b.textContent)));pv()},
+ put=s=>{s.split(',').map(x=>x.trim()).filter(x=>x&&!v.includes(x)).forEach(x=>v.push(x));inp.value='';draw()};
+ inp.onkeydown=e=>{if(e.key==='Enter'||e.key===','){e.preventDefault();put(inp.value)}};
+ inp.onblur=()=>inp.value&&put(inp.value);
+ box.onclick=e=>{const t=e.target;if(t.dataset.i!==undefined){v.splice(+t.dataset.i,1);draw()}else if(t.classList.contains('opt')){const i=v.indexOf(t.textContent);i<0?v.push(t.textContent):v.splice(i,1);draw()}};
+ return v}
+const CL=chips('#cl',['Black','White','Red','Navy','Grey','Olive','Maroon','Blue','Beige']),
+SZ=chips('#sz',['S','M','L','XL','XXL','28','30','32','34','36','38','40','42','Free Size']),
+prod=()=>({sku:$('#sk').value.trim(),name:$('#nm').value.trim(),mainCategory:$('#mc').value,subCategory:$('#sc').value.trim()||null,productType:$('#pt').value.trim()||$('#sc').value.trim(),price:Number($('#pr').value)||0,images:[],variants:{colors:[...CL],sizes:[...SZ]},description:$('#ds').value.trim(),keyFeatures:lines($('#kf').value)});
+function pv(){const p=prod();p.images=[...blobs,...urls()];$('#pv').innerHTML=card(norm(p))+`<p>${esc(p.description)}</p><ul>${p.keyFeatures.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`}
+$('.ad').addEventListener('input',pv);
+$('#mc').onchange=()=>{ls();lt()};$('#sc').oninput=lt;
+$('#fi').onchange=e=>{blobs.forEach(u=>URL.revokeObjectURL(u));blobs=[...e.target.files].map(f=>URL.createObjectURL(f));pv()};
+$('#sg').onclick=()=>{const a=($('#pt').value||$('#sc').value||$('#mc').value).split(/[\s-]+/).map(w=>w[0]).join('').toUpperCase().slice(0,4);$('#sk').value=`MB-${a}-${Math.floor(100+Math.random()*900)}`;pv()};
+$('#push').onclick=async()=>{
+ const s=cfg(),p=prod(),fs=[...$('#fi').files],st=$('#st'),b=$('#push'),u=urls(),log=m=>st.textContent+=m+'\n';
+ st.textContent='';
+ if(!s.o||!s.r||!s.t)return log('Enter the GitHub owner, repository and token first.');
+ if(!p.sku||!p.name||p.price<=0)return log('SKU, product name and price are required.');
+ if(!fs.length&&!u.length)return log('Add at least one image (upload or URL).');
+ b.disabled=true;
+ try{
+  log('Reading '+s.p+' ...');
+  const g=await api(s.p);let arr=[];
+  if(g.ok){arr=JSON.parse(dec(g.j.content));if(!Array.isArray(arr))throw new Error(s.p+' must contain a JSON array')}
+  if(arr.some(x=>x.sku===p.sku))throw new Error('SKU '+p.sku+' already exists. Use a different SKU.');
+  const up=[];
+  for(const [i,f] of fs.entries()){
+   log(`Uploading image ${i+1} of ${fs.length} ...`);
+   const path=`${s.i}/${p.sku.replace(/[^\w-]/g,'_')}-${Date.now()}-${f.name.replace(/\.[^.]+$/,'').replace(/[^\w-]+/g,'_')}.jpg`;
+   await api(path,'PUT',{message:'Add image for '+p.sku,content:await b64(f)});up.push(path)}
+  p.images=[...up,...u];arr.push(p);
+  log('Updating '+s.p+' ...');
+  await api(s.p,'PUT',{message:'Add product '+p.sku,content:enc(JSON.stringify(arr,null,2)+'\n'),sha:g.ok?g.j.sha:undefined});
+  log('Done. '+p.sku+' is pushed. GitHub Pages can take 1 to 2 minutes to show it live.');
+  $('#fi').value='';blobs=[];$('#iu').value='';$('#sk').value='';pv()
+ }catch(e){log('Failed: '+e.message)}finally{b.disabled=false}};
+ls();lt();pv();
+</script></body></html>
