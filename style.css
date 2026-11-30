@@ -90,3 +90,15 @@ label{display:grid;gap:3px;font-size:14px;font-weight:600}
 pre{white-space:pre-wrap;font:13px/1.5 monospace}
 @media(min-width:700px){.ov{align-items:center}.det{grid-template-columns:1fr 1fr}}
 @media(min-width:900px){.ad{grid-template-columns:1.3fr 1fr}.ad aside{position:sticky;top:90px;align-self:start}}
+input[type=checkbox]{width:18px;height:18px;padding:0;accent-color:var(--r);flex:none}
+.mgw{max-width:1200px;margin:auto;padding:0 14px 40px}
+.bt{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.ck{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.mrow{display:grid;grid-template-columns:auto 64px 1fr;gap:10px;align-items:start;border:2px solid var(--k);padding:10px}
+.mrow.on{border-color:var(--r);outline:2px solid var(--r)}
+.mrow img{width:64px;height:80px;object-fit:cover;background:var(--l)}
+.mi{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere}
+.mi small{color:#555;font-size:12.5px}
+.mrow .btn{grid-column:1/-1}
+.busy{pointer-events:none;opacity:.6}
