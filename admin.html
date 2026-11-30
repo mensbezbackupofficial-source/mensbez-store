@@ -19,6 +19,11 @@
 </div>
 <aside class="box"><h2>3. Live preview</h2><div id="pv"></div><button class="btn" id="push" type="button">Push to GitHub</button><pre id="st" role="status"></pre></aside>
 </main>
+<section class="mgw"><div class="box"><h2>4. Manage and delete existing products</h2>
+<div class="bt"><button class="btn k" id="xl" type="button">Load products from GitHub</button><span id="xc"></span></div>
+<div class="row"><label>Main category<select id="xm"><option value="">All</option><option>MENS</option><option>WOMENS</option><option>KIDS</option></select></label><label>Sub-category<select id="xs"></select></label><label>Product type<select id="xt"></select></label><label>Search by name or SKU<input id="xq" type="search" autocomplete="off"></label></div>
+<div class="bt"><label class="ck"><input type="checkbox" id="xa">Select all (filtered)</label><label class="ck"><input type="checkbox" id="xi" checked>Also delete the products' uploaded images</label><button class="btn" id="xd" type="button" disabled>Delete selected (0)</button></div>
+<div id="xg" class="mgrid"></div><pre id="xo" role="status"></pre></div></section>
 <script src="app.js"></script>
 <script>
 const K=['go','gr','gb','gp','gi'],DEF={gb:'main',gp:'products.json',gi:'images'},
@@ -76,5 +81,84 @@ $('#push').onclick=async()=>{
   log('Done. '+p.sku+' is pushed. GitHub Pages can take 1 to 2 minutes to show it live.');
   $('#fi').value='';blobs=[];$('#iu').value='';$('#sk').value='';pv()
  }catch(e){log('Failed: '+e.message)}finally{b.disabled=false}};
+/* manage and delete existing products */
+let MP=[],XB=false;const MSEL=new Set(),XF={m:'',s:'',t:'',q:''},
+xlog=(m,reset)=>{const o=$('#xo');o.textContent=(reset?'':o.textContent)+m+'\n'},
+xf=()=>MP.filter(p=>(!XF.m||p.mainCategory===XF.m)&&(!XF.s||p.subCategory===XF.s)&&(!XF.t||p.productType===XF.t)&&(!XF.q||[p.name,p.sku].join(' ').toLowerCase().includes(XF.q))),
+xrow=p=>`<div class="mrow${MSEL.has(p.sku)?' on':''}"><input type="checkbox" data-s="${esc(p.sku)}" ${MSEL.has(p.sku)?'checked':''} aria-label="Select ${esc(p.sku)}"><img src="${img(p.images[0])}" alt="" loading="lazy" onerror="this.onerror=null;this.src=PH"><div class="mi"><b>[${esc(p.sku)}] ${esc(p.name)}</b><small>${esc([p.mainCategory,p.subCategory,p.productType].filter(Boolean).join(' / '))}</small><span>${tk(p.price)}</span><small>Colors: ${esc(p.variants.colors.join(', ')||'none')} | Sizes: ${esc(p.variants.sizes.join(', ')||'none')}</small></div><button class="btn" type="button" data-del="${esc(p.sku)}">Delete</button></div>`;
+function xfill(){
+ const m=XF.m,ps=MP.filter(p=>!m||p.mainCategory===m),
+ subs=uniq([...(m?Object.keys(CATS[m]||{}):Object.values(CATS).flatMap(Object.keys)),...ps.map(p=>p.subCategory)]),
+ ts=uniq(XF.s?[...(CATS[m]?.[XF.s]||[]),...ps.filter(p=>p.subCategory===XF.s).map(p=>p.productType)]:[...Object.values(CATS[m]||{}).flat(),...ps.map(p=>p.productType)]),
+ o=(a,v,all)=>`<option value="">${all}</option>`+a.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('');
+ $('#xs').innerHTML=o(subs,XF.s,'All sub-categories');$('#xt').innerHTML=o(ts,XF.t,'All types')}
+function xsync(){
+ const l=xf();
+ $('#xa').checked=l.length>0&&l.every(p=>MSEL.has(p.sku));
+ $('#xd').textContent=`Delete selected (${MSEL.size})`;
+ $('#xd').disabled=XB||!MSEL.size;
+ $('#xc').textContent=MP.length?`Showing ${l.length} of ${MP.length} products`:''}
+function xrender(){
+ const l=xf();
+ [...MSEL].forEach(k=>{if(!l.some(p=>p.sku===k))MSEL.delete(k)});
+ $('#xg').innerHTML=l.length?l.map(xrow).join(''):`<p class="empty">${MP.length?'No products match these filters.':'Load products to manage them.'}</p>`;
+ xsync()}
+function xbusy(b){XB=b;$('#xl').disabled=b;$('#xg').classList.toggle('busy',b);xsync()}
+async function xload(){
+ if(XB)return;
+ const s=cfg();
+ if(!s.o||!s.r||!s.t)return xlog('Enter the GitHub owner, repository and token in step 1 first.',1);
+ xbusy(true);xlog('Loading '+s.p+' from '+s.o+'/'+s.r+' ('+s.b+') ...',1);
+ try{
+  const g=await api(s.p);
+  if(!g.ok){MP=[];MSEL.clear();xfill();xrender();throw new Error(s.p+' was not found. Check the owner, repository, branch, path and token access.')}
+  if(!g.j.content)throw new Error(s.p+' is too large for the GitHub Contents API.');
+  const a=JSON.parse(dec(g.j.content));
+  if(!Array.isArray(a))throw new Error(s.p+' must contain a JSON array');
+  MP=a.map(norm);MSEL.clear();xfill();xrender();xlog('Loaded '+MP.length+' products.')
+ }catch(e){xlog('Failed: '+e.message)}finally{xbusy(false)}}
+function xask(sk){
+ if(XB||!sk.length)return;
+ const names=sk.slice(0,10).map(k=>{const p=MP.find(x=>x.sku===k);return `[${k}] ${p?p.name:''}`}).join('\n')+(sk.length>10?`\n...and ${sk.length-10} more`:'');
+ if(confirm(`Delete ${sk.length} product${sk.length>1?'s':''} from ${cfg().p}?\n\n${names}\n\n${$('#xi').checked?'Their uploaded images will also be deleted.\n':''}You can restore a deleted product from the repository commit history.`))xdelete(sk)}
+async function xdelete(sk){
+ const s=cfg();
+ if(!s.o||!s.r||!s.t)return xlog('Enter the GitHub owner, repository and token in step 1 first.',1);
+ xbusy(true);xlog('Reading the latest '+s.p+' ...',1);
+ try{
+  const g=await api(s.p);
+  if(!g.ok)throw new Error(s.p+' was not found on branch '+s.b+'.');
+  if(!g.j.content)throw new Error(s.p+' is too large for the GitHub Contents API.');
+  const arr=JSON.parse(dec(g.j.content));
+  if(!Array.isArray(arr))throw new Error(s.p+' must contain a JSON array');
+  const gone=arr.filter(p=>sk.includes(p.sku)),keep=arr.filter(p=>!sk.includes(p.sku));
+  if(!gone.length){MP=arr.map(norm);MSEL.clear();xfill();xrender();throw new Error('Those products are already gone from '+s.p+'. The list was refreshed.')}
+  xlog('Updating '+s.p+' ('+gone.length+' to remove) ...');
+  await api(s.p,'PUT',{message:('Remove product(s): '+gone.map(p=>p.sku).join(', ')).slice(0,200),content:enc(JSON.stringify(keep,null,2)+'\n'),sha:g.j.sha});
+  xlog('Removed from '+s.p+': '+gone.map(p=>p.sku).join(', '));
+  MP=keep.map(norm);MSEL.clear();xfill();xrender();
+  if($('#xi').checked){
+   const n=x=>String(x).replace(/^\.?\//,''),used=new Set(keep.flatMap(p=>(p.images||[]).map(n))),
+   files=uniq(gone.flatMap(p=>(p.images||[]).map(n))).filter(x=>x.startsWith(s.i+'/')&&!x.includes('..')&&x!==s.i+'/logo.png'&&!used.has(x));
+   if(!files.length)xlog('No repository images to clean up.');
+   for(const f of files){
+    try{
+     const r=await api(f);
+     if(!r.ok||!r.j.sha){xlog('Skipped (not in the repository): '+f);continue}
+     await api(f,'DELETE',{message:'Remove image '+f,sha:r.j.sha});xlog('Deleted image '+f)
+    }catch(e){xlog('Could not delete '+f+': '+e.message)}}}
+  xlog('Done. GitHub Pages can take 1 to 2 minutes to show the removal on index.html.')
+ }catch(e){xlog('Failed: '+e.message)}finally{xbusy(false)}}
+$('#xl').onclick=xload;
+$('#xm').onchange=e=>{XF.m=e.target.value;XF.s=XF.t='';xfill();xrender()};
+$('#xs').onchange=e=>{XF.s=e.target.value;XF.t='';xfill();xrender()};
+$('#xt').onchange=e=>{XF.t=e.target.value;xrender()};
+$('#xq').oninput=e=>{XF.q=e.target.value.trim().toLowerCase();xrender()};
+$('#xa').onchange=e=>{xf().forEach(p=>e.target.checked?MSEL.add(p.sku):MSEL.delete(p.sku));xrender()};
+$('#xg').onchange=e=>{const k=e.target.dataset.s;if(k===undefined)return;e.target.checked?MSEL.add(k):MSEL.delete(k);e.target.closest('.mrow').classList.toggle('on',e.target.checked);xsync()};
+$('#xg').onclick=e=>{const k=e.target.dataset.del;if(k!==undefined)xask([k])};
+$('#xd').onclick=()=>xask([...MSEL]);
+xfill();xrender();
+{const s=cfg();if(s.o&&s.r&&s.t)xload()}
 ls();lt();pv();
 </script></body></html>
