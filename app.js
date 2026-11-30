@@ -7,7 +7,7 @@ PH='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/
 img=s=>esc(s||PH),
 link=k=>`${location.origin}${location.pathname}?product=${encodeURIComponent(k)}`,
 norm=p=>({...p,images:p.images||[],keyFeatures:p.keyFeatures||[],variants:{colors:[],sizes:[],...p.variants}}),
-card=p=>`<article class="card"><div class="ph"><img src="${img(p.images[0])}" alt="${esc(p.name)}" loading="lazy" onerror="this.onerror=null;this.src=PH"><span class="pt">${tk(p.price)}</span></div><div class="ci"><small>${esc(p.sku)} | ${esc(p.productType)}</small><h3>${esc(p.name)}</h3><small>রং: ${esc(p.variants.colors.join(', ')||'—')}<br>সাইজ: ${esc(p.variants.sizes.join(', ')||'—')}</small><div class="ca"><button class="btn o" data-v="${esc(p.sku)}">বিস্তারিত দেখুন</button><button class="btn" data-a="${esc(p.sku)}">+ Add to Cart</button></div></div></article>`;
+card=p=>`<article class="card rv"><div class="ph"><img src="${img(p.images[0])}" alt="${esc(p.name)}" loading="lazy" onerror="this.onerror=null;this.src=PH"><span class="pt">${tk(p.price)}</span></div><div class="ci"><small>${esc(p.sku)} | ${esc(p.productType)}</small><h3>${esc(p.name)}</h3><small>রং: ${esc(p.variants.colors.join(', ')||'—')}<br>সাইজ: ${esc(p.variants.sizes.join(', ')||'—')}</small><div class="ca"><button class="btn o" data-v="${esc(p.sku)}">বিস্তারিত দেখুন</button><button class="btn" data-a="${esc(p.sku)}">+ Add to Cart</button></div></div></article>`;
 let P=[],C=[],F={m:'',s:'',t:'',q:''},cur,sel;
 const uniq=a=>[...new Set(a.filter(Boolean))],
 find=k=>P.find(p=>p.sku===k),
@@ -15,6 +15,25 @@ save=()=>{localStorage.setItem('mb_cart',JSON.stringify(C));$('#cc').textContent
 toast=m=>{const t=$('#ts');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2200)},
 tot=()=>({s:C.reduce((a,i)=>a+find(i.sku).price*i.q,0),f:ZONES[$('#zn').value]||0}),
 closeAll=()=>{document.querySelectorAll('.ov').forEach(o=>o.classList.remove('on'));if(location.search)history.replaceState(null,'',location.pathname)};
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches,
+io='IntersectionObserver'in window&&!RM?new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12,rootMargin:'0px 0px -6% 0px'}):null,
+watch=r=>r.querySelectorAll('.rv:not(.in)').forEach(e=>io?io.observe(e):e.classList.add('in')),
+LOOKS=[{n:'01',t:'অফিস থেকে আড্ডা',s:'ক্লিন লাইন, নরম কটন। সকাল থেকে রাত পর্যন্ত এক লুক।',m:'MENS',sub:'Shirt',tag:'শার্ট কালেকশন'},
+{n:'02',t:'শীতের রাত',s:'ফ্লিস আর লেয়ারিং। ঠান্ডায়ও স্টাইল অটুট।',m:'MENS',sub:'Winters',tag:'উইন্টার কালেকশন'},
+{n:'03',t:'উৎসবের রঙ',s:'সূক্ষ্ম এমব্রয়ডারি, ঐতিহ্যের নতুন ছোঁয়া।',m:'MENS',sub:'Ethnic Wear',tag:'এথনিক কালেকশন'}],
+PANELS=[{n:'04',t:'WOMENS',s:'প্রতিদিনের আরাম, নতুন ডিজাইন।',m:'WOMENS'},{n:'05',t:'KIDS',s:'ছোটদের জন্য নরম ও রঙিন।',m:'KIDS'}],
+MQ=['New Drops','MENS','WOMENS','KIDS','MENSBEZ','শার্ট','পাঞ্জাবি','হুডি','WhatsApp অর্ডার'];
+function go(m,sub){F={m:m||'',s:sub||'',t:'',q:''};$('#q').value='';fill();render();$('#catalog').scrollIntoView({behavior:RM?'auto':'smooth',block:'start'})}
+const nav=e=>{const b=e.target.closest('[data-go],[data-v]');if(!b)return;b.dataset.v!==undefined?openP(b.dataset.v):go(b.dataset.go,b.dataset.sub)};
+function lbInit(){
+ const im=s=>`<img src="${img(s)}" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src=PH">`,
+ pk=l=>P.find(p=>p.mainCategory===l.m&&(!l.sub||p.subCategory===l.sub))||P.find(p=>p.mainCategory===l.m)||P[0],
+ hp=P.find(p=>p.images.length),h=$('#hi'),w=MQ.map(x=>`<span>${esc(x)}</span>`).join('');
+ $('#mt').innerHTML=w+w;
+ if(hp){h.onload=()=>h.classList.add('on');h.onerror=()=>h.remove();h.src=hp.images[0]}
+ $('#looks').innerHTML='<div class="sh rv"><small>Campaign</small><h2>LOOKBOOK</h2></div>'+LOOKS.map((l,i)=>{const p=pk(l);return `<article class="lk rv${i%2?' rev':''}"><div class="lm">${im(p&&p.images[0])}</div><div class="lt"><span class="ln">LOOK ${l.n}</span><h3>${esc(l.t)}</h3><p>${esc(l.s)}</p><div class="la"><button class="btn" data-go="${esc(l.m)}" data-sub="${esc(l.sub)}">${esc(l.tag)} দেখুন</button>${p?`<button class="btn o" data-v="${esc(p.sku)}">বিস্তারিত দেখুন</button>`:''}</div></div></article>`}).join('');
+ $('#split').innerHTML=PANELS.map(l=>{const p=pk(l);return `<div class="pn rv"><div class="lm">${im(p&&p.images[0])}</div><div class="pc"><span class="ln">LOOK ${l.n}</span><h3>${esc(l.t)}</h3><p>${esc(l.s)}</p><div class="la"><button class="btn" data-go="${esc(l.m)}">কালেকশন দেখুন</button></div></div></div>`}).join('');
+ watch(document)}
 function fill(){
  const m=F.m,ps=P.filter(p=>!m||p.mainCategory===m),
  subs=uniq([...(m?Object.keys(CATS[m]||{}):Object.values(CATS).flatMap(Object.keys)),...ps.map(p=>p.subCategory)]),
@@ -25,7 +44,7 @@ function fill(){
 function render(){
  const l=P.filter(p=>(!F.m||p.mainCategory===F.m)&&(!F.s||p.subCategory===F.s)&&(!F.t||p.productType===F.t)&&(!F.q||[p.name,p.sku,p.productType].join(' ').toLowerCase().includes(F.q)));
  $('#grid').innerHTML=l.length?l.map(p=>card(p)).join(''):'<p class="empty">কোনো পণ্য পাওয়া যায়নি। অন্য ক্যাটেগরি বা শব্দ দিয়ে খুঁজুন।</p>';
- $('#cnt').textContent=l.length+' টি পণ্য'}
+ $('#cnt').textContent=l.length+' টি পণ্য';watch($('#grid'))}
 function openP(k){
  const p=find(k);if(!p)return;cur=p;
  sel={c:p.variants.colors.length===1?p.variants.colors[0]:'',s:p.variants.sizes.length===1?p.variants.sizes[0]:'',q:1,i:0};
@@ -42,18 +61,20 @@ function rc(){
  const t=tot();$('#tt').innerHTML=`<div><span>সাবটোটাল</span><b>${tk(t.s)}</b></div><div><span>ডেলিভারি চার্জ</span><b>${tk(t.f)}</b></div><div class="g"><span>সর্বমোট</span><b>${tk(t.s+t.f)}</b></div>`}
 async function init(){
  let err;
+ if(io)document.body.classList.add('mo');
  try{P=(await(await fetch('products.json',{cache:'no-store'})).json()).map(norm)}catch{err=1}
  try{C=JSON.parse(localStorage.getItem('mb_cart'))||[]}catch{C=[]}
  C=C.filter(i=>find(i.sku));save();
  $('#zn').innerHTML='<option value="">ডেলিভারি এলাকা বাছুন *</option>'+Object.entries(ZONES).map(([z,f])=>`<option value="${z}">${z} (${tk(f)})</option>`).join('');
  $('#mn').innerHTML=['','MENS','WOMENS','KIDS'].map(m=>`<button data-m="${m}">${m||'সব পণ্য'}</button>`).join('');
- fill();rc();
+ fill();rc();lbInit();
  if(err)$('#grid').innerHTML='<p class="empty">পণ্যের তালিকা লোড করা যায়নি। পরে আবার চেষ্টা করুন।</p>';else render();
  $('#mn').onclick=e=>{const m=e.target.dataset.m;if(m===undefined)return;F.m=m;F.s=F.t='';fill();render()};
  $('#fs').onchange=e=>{F.s=e.target.value;F.t='';fill();render()};
  $('#ft').onchange=e=>{F.t=e.target.value;render()};
  $('#q').oninput=e=>{F.q=e.target.value.trim().toLowerCase();render()};
  $('#grid').onclick=e=>{const d=e.target.dataset;d.v?openP(d.v):d.a&&quick(d.a)};
+ ['#hero','#looks','#split'].forEach(s=>$(s).onclick=nav);
  $('#cb').onclick=()=>{rc();$('#cm').classList.add('on')};
  $('#zn').onchange=rc;
  $('#pb').onclick=e=>{const t=e.target,d=t.dataset;
